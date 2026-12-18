@@ -7,7 +7,8 @@ function Install-ClaudeSkills {
   # Real .exe/.cmd only: the npm .ps1 shims are blocked by the default execution policy.
   $cmd = @{}
   foreach ($name in 'claude', 'git', 'npx', 'uv') {
-    $cmd[$name] = (Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    $cmd[$name] = (Get-Command $name -CommandType Application -All -ErrorAction SilentlyContinue |
+      Where-Object { $_.Extension -in '.exe', '.cmd' } | Select-Object -First 1).Source
     if (-not $cmd[$name] -and $name -ne 'uv') {
       Write-Host "'$name' not found. Install the requirements listed in the README first." -ForegroundColor Red
       return
@@ -66,9 +67,12 @@ function Install-ClaudeSkills {
     if ($LASTEXITCODE -eq 0) {
       $bin = (& $cmd['uv'] tool dir --bin | Out-String).Trim()
       & (Join-Path $bin 'graphify.exe') install | Out-Host
+    }
+    if ($LASTEXITCODE -ne 0) {
+      [void]$failed.Add('graphify')
+    } else {
       & $cmd['uv'] tool update-shell | Out-Host  # lets new terminals find graphify
     }
-    if (-not (Test-Skill 'graphify')) { [void]$failed.Add('graphify') }
   }
 
   Write-Host ''
